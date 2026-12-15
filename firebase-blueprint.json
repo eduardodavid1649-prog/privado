@@ -1,0 +1,163 @@
+{
+  "entities": {
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Trusted administrator marker document keyed by Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "Firebase Auth UID of the administrator." },
+        "email": { "type": "string", "description": "Verified administrator email." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp." }
+      },
+      "required": ["uid", "email", "createdAt"]
+    },
+    "ServiceProvider": {
+      "title": "ServiceProvider",
+      "description": "Automotive assistance service or technician uploaded and managed exclusively by administrators.",
+      "type": "object",
+      "properties": {
+        "adminId": { "type": "string", "description": "UID of the administrator who created this service." },
+        "name": { "type": "string", "description": "Technician or provider full name." },
+        "workshopName": { "type": "string", "description": "Workshop or mobile rescue unit name." },
+        "category": {
+          "type": "string",
+          "enum": ["MECANICO", "ELECTRICO", "VULCANIZADORA", "REFACCIONES", "DETALLADO"],
+          "description": "Service category."
+        },
+        "starService": { "type": "boolean", "description": "Whether this service holds the Star Service badge." },
+        "available": { "type": "boolean", "description": "Whether the unit is currently active and visible on the map." },
+        "latitude": { "type": "number", "description": "Service base or current latitude." },
+        "longitude": { "type": "number", "description": "Service base or current longitude." },
+        "baseCalloutPriceMxn": { "type": "integer", "description": "Base emergency callout fee in MXN." },
+        "priceRangeLabel": { "type": "string", "description": "Formatted price range label." },
+        "specialties": { "type": "array", "description": "List of up to 10 technical specialties." },
+        "vehicleUnit": { "type": "string", "description": "Mobile assistance vehicle description." },
+        "bio": { "type": "string", "description": "Service bio and coverage details." },
+        "baseRating": { "type": "number", "description": "Initial star rating between 1.0 and 5.0." },
+        "baseReviewCount": { "type": "integer", "description": "Baseline review count." },
+        "completedServices": { "type": "integer", "description": "Number of completed services." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server creation timestamp." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server last update timestamp." }
+      },
+      "required": [
+        "adminId",
+        "name",
+        "workshopName",
+        "category",
+        "starService",
+        "available",
+        "latitude",
+        "longitude",
+        "baseCalloutPriceMxn",
+        "priceRangeLabel",
+        "specialties",
+        "vehicleUnit",
+        "bio",
+        "baseRating",
+        "baseReviewCount",
+        "completedServices",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Direct coordination message between user and service technician.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "serviceId": { "type": "string", "description": "Target service document ID." },
+        "senderIsUser": { "type": "boolean", "description": "True if sent by the user, false if technician response." },
+        "text": { "type": "string", "description": "Message body." },
+        "imageUri": { "type": "string", "description": "Optional attached vehicle photo URI." },
+        "quoteAmountMxn": { "type": "integer", "description": "Optional quoted amount in MXN." },
+        "quoteDetails": { "type": "string", "description": "Optional technical breakdown for the quote." },
+        "quoteAccepted": { "type": "boolean", "description": "Whether the quote has been accepted." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp." }
+      },
+      "required": ["userId", "serviceId", "senderIsUser", "text", "quoteAccepted", "createdAt", "updatedAt"]
+    },
+    "AssistanceRequest": {
+      "title": "AssistanceRequest",
+      "description": "Dispatched automotive assistance order created when a user accepts a quote.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "serviceId": { "type": "string", "description": "Target service document ID." },
+        "technicianName": { "type": "string", "description": "Technician name." },
+        "categoryName": { "type": "string", "description": "Category display name." },
+        "status": { "type": "string", "enum": ["EN_CAMINO", "COMPLETADO"], "description": "Dispatch status." },
+        "agreedPriceMxn": { "type": "integer", "description": "Agreed price in MXN." },
+        "notes": { "type": "string", "description": "Service notes." },
+        "etaMinutes": { "type": "integer", "description": "Estimated arrival time in minutes." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp." }
+      },
+      "required": [
+        "userId",
+        "serviceId",
+        "technicianName",
+        "categoryName",
+        "status",
+        "agreedPriceMxn",
+        "notes",
+        "etaMinutes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ServiceReview": {
+      "title": "ServiceReview",
+      "description": "Star rating and feedback left by a user for a service.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Author Firebase Auth UID." },
+        "serviceId": { "type": "string", "description": "Target service document ID." },
+        "technicianName": { "type": "string", "description": "Technician name." },
+        "categoryName": { "type": "string", "description": "Service category display name." },
+        "stars": { "type": "integer", "description": "Rating from 1 to 5 stars." },
+        "tags": { "type": "string", "description": "Comma-separated quality tags." },
+        "comment": { "type": "string", "description": "User review comment." },
+        "finalPriceMxn": { "type": "integer", "description": "Optional final paid amount." },
+        "publicVisible": { "type": "boolean", "description": "Required true flag for authenticated listing." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp." }
+      },
+      "required": [
+        "userId",
+        "serviceId",
+        "technicianName",
+        "categoryName",
+        "stars",
+        "tags",
+        "comment",
+        "publicVisible",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Administrator registry documents."
+    },
+    "/services/{serviceId}": {
+      "schema": { "$ref": "#/entities/ServiceProvider" },
+      "description": "Cloud service catalog uploaded and managed exclusively by administrators."
+    },
+    "/users/{userId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "User-scoped direct chat messages across all service technicians."
+    },
+    "/users/{userId}/requests/{requestId}": {
+      "schema": { "$ref": "#/entities/AssistanceRequest" },
+      "description": "User-scoped dispatched assistance requests."
+    },
+    "/reviews/{reviewId}": {
+      "schema": { "$ref": "#/entities/ServiceReview" },
+      "description": "Authenticated star ratings and reviews for services."
+    }
+  }
+}

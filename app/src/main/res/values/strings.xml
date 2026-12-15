@@ -1,0 +1,15 @@
+<resources>
+    <string name="app_name">Auto S.O.S</string>
+    <string name="nav_map">Mapa Auto S.O.S</string>
+    <string name="nav_favorites">Favoritos</string>
+    <string name="nav_admin">Administrar</string>
+    <string name="category_mechanic">Mecánico</string>
+    <string name="category_electrical">Eléctrico</string>
+    <string name="category_tire">Vulcanizadora</string>
+    <string name="star_category_label">Servicio Estrella ★</string>
+    <string name="coupons_title">Cupones y Promociones</string>
+    <string name="legal_title">Políticas y Aviso Legal</string>
+    <string name="location_permission_title">Activa tu ubicación</string>
+    <string name="location_permission_desc">Usamos tu GPS para mostrarte talleres y auxilio vial cercanos.</string>
+    <string name="location_permission_cta">Permitir ubicación</string>
+</resources>

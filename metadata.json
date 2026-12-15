@@ -1,0 +1,6 @@
+{
+  "name": "Auto S.O.S",
+  "description": "Asistencia automotriz en tiempo real con mapa de técnicos cercanos, filtro por categoría y distancia, contacto directo por WhatsApp/teléfono, cupones y calificación por estrellas.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

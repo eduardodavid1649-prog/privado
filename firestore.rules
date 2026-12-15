@@ -1,0 +1,237 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAdminEmail() {
+      return isSignedIn() &&
+        ('email' in request.auth.token) &&
+        ('email_verified' in request.auth.token) &&
+        request.auth.token.email == 'eduardodavid1649@gmail.com' &&
+        request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isAdminEmail() ||
+        (isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidCategory(category) {
+      return category in ['MECANICO', 'ELECTRICO', 'VULCANIZADORA', 'REFACCIONES', 'DETALLADO'];
+    }
+
+    function isValidService(data) {
+      return data.adminId is string && data.adminId.size() >= 1 && data.adminId.size() <= 128 &&
+        data.name is string && data.name.size() >= 2 && data.name.size() <= 80 &&
+        data.workshopName is string && data.workshopName.size() >= 2 && data.workshopName.size() <= 100 &&
+        data.category is string && isValidCategory(data.category) &&
+        data.starService is bool &&
+        data.available is bool &&
+        (data.latitude is float || data.latitude is int) && data.latitude >= -90.0 && data.latitude <= 90.0 &&
+        (data.longitude is float || data.longitude is int) && data.longitude >= -180.0 && data.longitude <= 180.0 &&
+        data.baseCalloutPriceMxn is int && data.baseCalloutPriceMxn >= 0 && data.baseCalloutPriceMxn <= 100000 &&
+        data.priceRangeLabel is string && data.priceRangeLabel.size() >= 1 && data.priceRangeLabel.size() <= 60 &&
+        data.specialties is list && data.specialties.size() <= 10 &&
+        (data.specialties.size() == 0 || (data.specialties[0] is string && data.specialties[0].size() <= 60)) &&
+        data.vehicleUnit is string && data.vehicleUnit.size() >= 1 && data.vehicleUnit.size() <= 100 &&
+        data.bio is string && data.bio.size() >= 1 && data.bio.size() <= 400 &&
+        (data.baseRating is float || data.baseRating is int) && data.baseRating >= 1.0 && data.baseRating <= 5.0 &&
+        data.baseReviewCount is int && data.baseReviewCount >= 0 && data.baseReviewCount <= 100000 &&
+        data.completedServices is int && data.completedServices >= 0 && data.completedServices <= 100000 &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidChatMessage(data, userId) {
+      return data.userId == userId &&
+        isValidId(data.serviceId) &&
+        data.senderIsUser is bool &&
+        data.text is string && data.text.size() >= 1 && data.text.size() <= 1000 &&
+        (!('imageUri' in data) || (data.imageUri is string && data.imageUri.size() <= 600)) &&
+        (!('quoteAmountMxn' in data) || (data.quoteAmountMxn is int && data.quoteAmountMxn >= 0 && data.quoteAmountMxn <= 200000)) &&
+        (!('quoteDetails' in data) || (data.quoteDetails is string && data.quoteDetails.size() <= 300)) &&
+        data.quoteAccepted is bool &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidAssistanceRequest(data, userId) {
+      return data.userId == userId &&
+        isValidId(data.serviceId) &&
+        data.technicianName is string && data.technicianName.size() >= 2 && data.technicianName.size() <= 80 &&
+        data.categoryName is string && data.categoryName.size() >= 2 && data.categoryName.size() <= 60 &&
+        data.status in ['EN_CAMINO', 'COMPLETADO'] &&
+        data.agreedPriceMxn is int && data.agreedPriceMxn >= 0 && data.agreedPriceMxn <= 200000 &&
+        data.notes is string && data.notes.size() <= 400 &&
+        data.etaMinutes is int && data.etaMinutes >= 1 && data.etaMinutes <= 180 &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidReview(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        isValidId(data.serviceId) &&
+        data.technicianName is string && data.technicianName.size() >= 2 && data.technicianName.size() <= 80 &&
+        data.categoryName is string && data.categoryName.size() >= 2 && data.categoryName.size() <= 60 &&
+        data.stars is int && data.stars >= 1 && data.stars <= 5 &&
+        data.tags is string && data.tags.size() <= 200 &&
+        data.comment is string && data.comment.size() >= 1 && data.comment.size() <= 400 &&
+        (!('finalPriceMxn' in data) || (data.finalPriceMxn is int && data.finalPriceMxn >= 0 && data.finalPriceMxn <= 200000)) &&
+        data.publicVisible == true &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    // Admin registry (only existing/bootstrapped admin can write; user can check own doc)
+    match /admins/{uid} {
+      allow get: if isOwner(uid);
+      allow list: if false;
+      allow create, update: if isAdmin() && isValidId(uid) &&
+        incoming().keys().hasAll(['uid', 'email', 'createdAt']) &&
+        incoming().keys().hasOnly(['uid', 'email', 'createdAt']) &&
+        incoming().uid == uid &&
+        incoming().email is string && incoming().email.size() <= 160 &&
+        incoming().createdAt is timestamp && incoming().createdAt <= request.time;
+      allow delete: if isAdmin() && isValidId(uid);
+    }
+
+    // Cloud Services Catalog: ONLY Administrator can upload, edit, or delete services
+    match /services/{serviceId} {
+      allow get: if isSignedIn() && isValidId(serviceId) && (existing().available == true || isAdmin());
+      allow list: if isSignedIn() && (resource.data.available == true || isAdminEmail());
+
+      allow create: if isAdmin() &&
+        isValidId(serviceId) &&
+        incoming().adminId == request.auth.uid &&
+        incoming().keys().hasAll([
+          'adminId', 'name', 'workshopName', 'category', 'starService', 'available',
+          'latitude', 'longitude', 'baseCalloutPriceMxn', 'priceRangeLabel',
+          'specialties', 'vehicleUnit', 'bio', 'baseRating', 'baseReviewCount',
+          'completedServices', 'createdAt', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'adminId', 'name', 'workshopName', 'category', 'starService', 'available',
+          'latitude', 'longitude', 'baseCalloutPriceMxn', 'priceRangeLabel',
+          'specialties', 'vehicleUnit', 'bio', 'baseRating', 'baseReviewCount',
+          'completedServices', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidService(incoming());
+
+      allow update: if isAdmin() &&
+        isValidId(serviceId) &&
+        isValidService(incoming()) &&
+        incoming().adminId == existing().adminId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'workshopName', 'category', 'starService', 'available',
+          'latitude', 'longitude', 'baseCalloutPriceMxn', 'priceRangeLabel',
+          'specialties', 'vehicleUnit', 'bio', 'baseRating', 'baseReviewCount',
+          'completedServices', 'updatedAt'
+        ]);
+
+      allow delete: if isAdmin() && isValidId(serviceId);
+    }
+
+    // User-scoped direct chat messages
+    match /users/{userId}/messages/{messageId} {
+      allow get, list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+        isValidId(messageId) &&
+        incoming().keys().hasAll(['userId', 'serviceId', 'senderIsUser', 'text', 'quoteAccepted', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'serviceId', 'senderIsUser', 'text', 'imageUri', 'quoteAmountMxn', 'quoteDetails', 'quoteAccepted', 'createdAt', 'updatedAt']) &&
+        isValidChatMessage(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+        isValidId(messageId) &&
+        isValidChatMessage(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().serviceId == existing().serviceId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['quoteAccepted', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(messageId);
+    }
+
+    // User-scoped assistance requests
+    match /users/{userId}/requests/{requestId} {
+      allow get, list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+        isValidId(requestId) &&
+        incoming().keys().hasAll([
+          'userId', 'serviceId', 'technicianName', 'categoryName', 'status',
+          'agreedPriceMxn', 'notes', 'etaMinutes', 'createdAt', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'userId', 'serviceId', 'technicianName', 'categoryName', 'status',
+          'agreedPriceMxn', 'notes', 'etaMinutes', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidAssistanceRequest(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+        isValidId(requestId) &&
+        isValidAssistanceRequest(incoming(), userId) &&
+        (existing().status != 'COMPLETADO' || isAdmin()) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(requestId);
+    }
+
+    // Service Star Ratings & Reviews
+    match /reviews/{reviewId} {
+      allow get: if isSignedIn() && isValidId(reviewId) && (existing().userId == request.auth.uid || existing().publicVisible == true);
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || resource.data.publicVisible == true);
+
+      allow create: if isSignedIn() &&
+        isValidId(reviewId) &&
+        incoming().userId == request.auth.uid &&
+        incoming().keys().hasAll([
+          'userId', 'serviceId', 'technicianName', 'categoryName',
+          'stars', 'tags', 'comment', 'publicVisible', 'createdAt', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'userId', 'serviceId', 'technicianName', 'categoryName',
+          'stars', 'tags', 'comment', 'finalPriceMxn', 'publicVisible', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidReview(incoming()) &&
+        exists(/databases/$(database)/documents/services/$(incoming().serviceId));
+
+      allow update: if isSignedIn() &&
+        isValidId(reviewId) &&
+        isValidReview(incoming()) &&
+        (existing().userId == request.auth.uid || isAdmin()) &&
+        incoming().userId == existing().userId &&
+        incoming().serviceId == existing().serviceId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['stars', 'tags', 'comment', 'finalPriceMxn', 'updatedAt']);
+
+      allow delete: if isSignedIn() && isValidId(reviewId) && (existing().userId == request.auth.uid || isAdmin());
+    }
+  }
+}
